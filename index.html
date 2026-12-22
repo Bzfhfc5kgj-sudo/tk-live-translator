@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>TK Live 实时翻译</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--muted:#9aa8bf;--line:#293650;--green:#34d399;--blue:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101a30,#080c17);color:#f8fafc;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:650px;margin:0 auto}.head{padding:24px 4px 16px}.eyebrow{color:var(--green);font-size:12px;letter-spacing:1.5px;font-weight:700}.head h1{font-size:27px;margin:8px 0}.sub{color:var(--muted);font-size:14px;line-height:1.55}
+.card{background:rgba(21,29,49,.96);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 10px 30px #0002}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.status{font-size:13px;color:var(--muted)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#64748b;margin-right:7px}.dot.on{background:var(--green);box-shadow:0 0 12px var(--green)}
+button{border:0;border-radius:13px;padding:14px 16px;font-size:16px;font-weight:700;cursor:pointer}
+.primary{background:var(--green);color:#06251b;width:100%}.secondary{background:#26344e;color:#e5edf9}.danger{background:#482631;color:#fecdd3}
+button:disabled{opacity:.45;cursor:not-allowed}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.label{font-size:13px;color:#b9c7dc;margin-bottom:9px}
+textarea{width:100%;min-height:90px;resize:vertical;border-radius:12px;border:1px solid var(--line);background:#0d1526;color:#fff;padding:12px;font:16px inherit;line-height:1.5}
+.result{border-top:1px solid var(--line);padding:14px 0}.result:first-child{border-top:0}.en{color:#c3cee0;font-size:15px;line-height:1.5}.zh{color:#6ee7b7;font-size:19px;line-height:1.5;margin-top:6px}.time{font-size:11px;color:#71819b;margin-top:7px}
+.empty{color:#71819b;text-align:center;padding:22px 8px;font-size:14px}
+.notice{border-left:3px solid #fbbf24;padding:10px 12px;background:#332a19;border-radius:8px;color:#fde7b0;font-size:13px;line-height:1.55}
+a{color:#93c5fd}.footer{text-align:center;color:#71819b;font-size:11px;padding:16px}
+</style>
+</head>
+<body>
+<main>
+  <header class="head">
+    <div class="eyebrow">TK LIVE · ENGLISH → 简体中文</div>
+    <h1>直播语音翻译器</h1>
+    <div class="sub">用 iPhone 麦克风收听附近播放的英语，再把识别结果翻译成简体中文。</div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <strong>语音识别</strong>
+      <span class="status" id="status"><i class="dot" id="dot"></i>尚未开始</span>
+    </div>
+    <p class="small">请先在 TikTok 直播间把声音打开，再切换到 Safari。若直播声音暂停，可尝试扬声器外放并提高音量。</p>
+    <button class="primary" id="start">🎙 开始听英语并翻译</button>
+    <div class="controls">
+      <button class="secondary" id="stop" disabled>暂停识别</button>
+      <button class="secondary" id="clear">清空翻译</button>
+    </div>
+    <p class="small" id="support" style="margin-bottom:0">正在检查浏览器语音识别支持情况…</p>
+  </section>
+
+  <section class="card">
+    <div class="row"><strong>实时翻译结果</strong><span class="small">英文 → 中文</span></div>
+    <div id="results"><div class="empty">开始后，识别到的英文和中文翻译会显示在这里。</div></div>
+  </section>
+
+  <section class="card">
+    <strong>手动翻译备用</strong>
+    <p class="small">如果 Safari 不支持连续语音识别，可以把听到的英文输入或粘贴到这里。</p>
+    <textarea id="manual" placeholder="输入英文句子或评论…"></textarea>
+    <button class="secondary" id="translate" style="width:100%;margin-top:10px">翻译这段英文</button>
+    <div id="manualOut" class="small" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card">
+    <div class="notice"><b>重要限制：</b>网页不能直接读取 TikTok APP 内部的声音或评论。它只能使用 Safari 获得的麦克风语音识别能力。iPhone 切换到 Safari 后，TikTok 可能暂停后台声音；如果无法同时播放和收音，这个网页就无法持续听到主播。不同 iOS/Safari 版本的语音识别支持也可能不同。</div>
+    <p class="small">语音识别由浏览器提供；文本翻译通过 MyMemory 公共翻译服务完成。识别文本会发送给翻译服务，请勿输入密码、支付信息或其他敏感内容。免费公共服务可能限流或暂时不可用。</p>
+  </section>
+  <div class="footer">TK Live 翻译器 · 网页原型 · 无需安装</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null, running=false, restarting=false, lastText='';
+const status=(s,on=false)=>{$('status').innerHTML='<i class="dot '+(on?'on':'')+'" id="dot"></i>'+s};
+function addResult(en,zh){
+  const wrap=$('results'); if(wrap.querySelector('.empty')) wrap.innerHTML='';
+  const item=document.createElement('div'); item.className='result';
+  const e=document.createElement('div'); e.className='en'; e.textContent=en;
+  const z=document.createElement('div'); z.className='zh'; z.textContent=zh||'正在翻译…';
+  const t=document.createElement('div'); t.className='time'; t.textContent=new Date().toLocaleTimeString();
+  item.append(e,z,t); wrap.prepend(item);
+  while(wrap.children.length>30) wrap.removeChild(wrap.lastChild);
+  return z;
+}
+async function translateText(text){
+  const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair=en|zh-CN';
+  const r=await fetch(url); if(!r.ok) throw new Error('翻译服务暂时不可用');
+  const d=await r.json();
+  if(d.responseStatus!==200 || !d.responseData?.translatedText) throw new Error(d.responseDetails||'暂时无法翻译');
+  return d.responseData.translatedText;
+}
+async function handlePhrase(text){
+  text=text.trim(); if(!text||text===lastText)return; lastText=text;
+  const z=addResult(text,'正在翻译…');
+  try{z.textContent=await translateText(text)}catch(e){z.textContent='翻译失败：'+e.message}
+}
+function setup(){
+  if(!SR){$('support').textContent='当前 Safari 没有提供网页语音识别接口。请使用下方手动翻译，或尝试更新 iOS/Safari。';$('start').disabled=true;return}
+  $('support').textContent='检测到语音识别接口。首次使用请允许 Safari 访问麦克风；实际可用性取决于 iOS 版本和网络。';
+  recognition=new SR(); recognition.lang='en-US'; recognition.continuous=true; recognition.interimResults=true; recognition.maxAlternatives=1;
+  recognition.onstart=()=>{running=true;restarting=false;status('正在聆听英语…',true);$('start').disabled=true;$('stop').disabled=false};
+  recognition.onresult=(event)=>{
+    let finalText='';
+    for(let i=event.resultIndex;i<event.results.length;i++){
+      const phrase=event.results[i][0].transcript;
+      if(event.results[i].isFinal) finalText+=phrase+' ';
+    }
+    if(finalText.trim()) handlePhrase(finalText.trim());
+  };
+  recognition.onerror=(e)=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){status('麦克风或语音识别权限被拒绝');running=false;$('start').disabled=false;$('stop').disabled=true}
+    else if(e.error!=='no-speech'&&e.error!=='aborted') status('识别错误：'+e.error);
+  };
+  recognition.onend=()=>{
+    if(running&&!restarting){restarting=true;setTimeout(()=>{if(running){try{recognition.start()}catch(e){restarting=false}}},500)}
+    else if(!running){status('已暂停');$('start').disabled=false;$('stop').disabled=true}
+  };
+}
+$('start').onclick=()=>{if(!recognition)return;running=true;lastText='';try{recognition.start()}catch(e){status('请稍后再试')}};
+$('stop').onclick=()=>{running=false;restarting=false;try{recognition.stop()}catch(e){}};
+$('clear').onclick=()=>{$('results').innerHTML='<div class="empty">开始后，识别到的英文和中文翻译会显示在这里。</div>';lastText=''};
+$('translate').onclick=async()=>{
+ const v=$('manual').value.trim(); if(!v){$('manualOut').textContent='请先输入英文。';return}
+ $('translate').disabled=true;$('manualOut').textContent='正在翻译…';
+ try{$('manualOut').textContent=await translateText(v)}catch(e){$('manualOut').textContent='翻译失败：'+e.message}
+ $('translate').disabled=false;
+};
+setup();
+</script>
+</body>
+</html>
